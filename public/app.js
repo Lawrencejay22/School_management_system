@@ -164,7 +164,6 @@ function showLogin(message = "", success = false) {
       <form id="login-form">
         <div class="auth-field"><label class="auth-label" for="login-role">Account type</label>
           <select class="auth-input" id="login-role" name="role" required>
-            <option value="admin">Administrator</option>
             <option value="teacher">Teacher</option>
             <option value="student">Student</option>
           </select>
