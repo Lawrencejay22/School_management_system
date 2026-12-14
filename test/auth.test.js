@@ -106,6 +106,10 @@ test("production role accounts have separated, scoped access", async () => {
   assert.equal(status.payload.authenticated, false);
   assert.equal((await request("/api/students")).response.status, 401);
   assert.equal((await request("/api/health")).response.status, 200);
+  const adminPage = await fetch(`${baseUrl}/admin`);
+  assert.equal(adminPage.status, 200);
+  assert.match(adminPage.headers.get("content-type"), /text\/html/);
+  assert.match(await adminPage.text(), /src="\/app\.js"/);
 
   const rejected = await request("/api/auth/login", "POST", {
     email: adminEmail, role: "admin", password: "incorrect-password",

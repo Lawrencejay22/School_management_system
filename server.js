@@ -1757,7 +1757,9 @@ const contentTypes = {
 function serveStatic(req, res, pathname) {
   let requestedPath;
   try {
-    requestedPath = pathname === "/" ? "index.html" : decodeURIComponent(pathname).slice(1);
+    requestedPath = ["/", "/admin", "/admin/"].includes(pathname)
+      ? "index.html"
+      : decodeURIComponent(pathname).slice(1);
   } catch {
     sendJson(res, 400, { error: "Invalid file path." });
     return;

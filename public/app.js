@@ -153,21 +153,28 @@ function toast(message, error = false) {
   window.setTimeout(() => item.remove(), 3500);
 }
 
+function isAdminLoginPath() {
+  return window.location.pathname.replace(/\/+$/, "") === "/admin";
+}
+
 function showLogin(message = "", success = false) {
+  const adminLogin = isAdminLoginPath();
   document.body.classList.add("auth-mode");
   pageContent.innerHTML = `
     <section class="auth-card">
       <div class="auth-brand"><span class="brand-mark">S</span><strong>SchoolDesk</strong></div>
       <span class="eyebrow">COLLEGE PORTAL</span>
-      <h1>Sign in to your school</h1>
-      <p class="auth-description">Use the account type and college email assigned to you.</p>
+      <h1>${adminLogin ? "Administrator sign in" : "Sign in to your school"}</h1>
+      <p class="auth-description">${adminLogin
+        ? "Use the administrator account configured for this college."
+        : "Use the account type and college email assigned to you."}</p>
       <form id="login-form">
-        <div class="auth-field"><label class="auth-label" for="login-role">Account type</label>
+        ${adminLogin ? "" : `<div class="auth-field"><label class="auth-label" for="login-role">Account type</label>
           <select class="auth-input" id="login-role" name="role" required>
             <option value="teacher">Teacher</option>
             <option value="student">Student</option>
           </select>
-        </div>
+        </div>`}
         <div class="auth-field"><label class="auth-label" for="login-email">College email</label>
           <input class="auth-input" id="login-email" name="email" type="email"
             autocomplete="username" maxlength="254" required>
@@ -179,8 +186,13 @@ function showLogin(message = "", success = false) {
         <p class="auth-error" id="login-error" role="alert" hidden></p>
         <button class="button button-primary auth-submit" id="login-submit" type="submit">Sign in</button>
       </form>
-      <button class="auth-link" type="button" id="signup-open">Student or teacher? Create an account</button>
-      <p class="auth-note">Access is limited to your assigned college account and role.</p>
+      ${adminLogin
+        ? '<button class="auth-link" type="button" id="regular-login-open">Student or teacher? Sign in here</button>'
+        : `<button class="auth-link" type="button" id="signup-open">Student or teacher? Create an account</button>
+          <button class="auth-link" type="button" id="admin-login-open">Administrator? Sign in here</button>`}
+      <p class="auth-note">${adminLogin
+        ? "Administrator access is limited to the configured administrator account."
+        : "Access is limited to your assigned college account and role."}</p>
     </section>`;
 
   const loginForm = document.querySelector("#login-form");
@@ -195,7 +207,16 @@ function showLogin(message = "", success = false) {
     errorMessage.classList.toggle("auth-success", success);
   }
   emailInput.focus();
-  document.querySelector("#signup-open").addEventListener("click", showSignup);
+  if (adminLogin) {
+    document.querySelector("#regular-login-open").addEventListener("click", () => {
+      window.location.assign("/");
+    });
+  } else {
+    document.querySelector("#signup-open").addEventListener("click", showSignup);
+    document.querySelector("#admin-login-open").addEventListener("click", () => {
+      window.location.assign("/admin");
+    });
+  }
 
   loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -207,7 +228,7 @@ function showLogin(message = "", success = false) {
         body: JSON.stringify({
           email: emailInput.value,
           password: passwordInput.value,
-          role: roleInput.value,
+          role: adminLogin ? "admin" : roleInput.value,
         }),
       });
       state.authEnabled = true;
@@ -305,6 +326,10 @@ async function initialize() {
     logoutButton.hidden = !auth.enabled;
     if (!auth.authenticated) {
       showLogin();
+      return;
+    }
+    if (isAdminLoginPath() && auth.user.role !== "admin") {
+      window.location.replace("/");
       return;
     }
     state.user = auth.user;
@@ -1545,9 +1570,14 @@ document.querySelector("#mobile-menu").addEventListener("click", () => {
 
 logoutButton.addEventListener("click", async () => {
   try {
+    const wasAdmin = state.user?.role === "admin";
     await api("/api/auth/logout", { method: "POST" });
     state.csrfToken = null;
     logoutButton.hidden = true;
+    if (wasAdmin && !isAdminLoginPath()) {
+      window.location.assign("/admin");
+      return;
+    }
     showLogin();
   } catch (error) {
     toast(error.message, true);
