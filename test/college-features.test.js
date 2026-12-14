@@ -99,15 +99,15 @@ after(async () => {
   if (dataDirectory) rmSync(dataDirectory, { recursive: true, force: true });
 });
 
-test("signup approval, events, equipment privacy and overdue penalties work", async () => {
-  const unapprovedStudent = await request("/api/auth/signup", "POST", {
+test("matching signups activate immediately and unmatched requests remain reviewable", async () => {
+  const pendingStudentSignup = await request("/api/auth/signup", "POST", {
     role: "student", first_name: "Mina", last_name: "Learner",
     email: studentEmail, admission_no: "STU-QR-01", password: studentPassword,
   }, false);
-  assert.equal(unapprovedStudent.response.status, 202);
+  assert.equal(pendingStudentSignup.response.status, 202);
   assert.equal((await request("/api/auth/login", "POST", {
     email: studentEmail, role: "student", password: studentPassword,
-  }, false)).response.status, 401);
+  }, false)).response.status, 403);
 
   const teacherSignup = await request("/api/auth/signup", "POST", {
     role: "teacher", first_name: "Chris", last_name: "Faculty",
@@ -135,10 +135,51 @@ test("signup approval, events, equipment privacy and overdue penalties work", as
   assert.equal(pending.response.status, 200);
   assert.equal(pending.payload.length, 2);
   assert.ok(pending.payload.every((signup) => signup.profile_matched));
-  await post(`/api/signup-requests/${pending.payload.find((signup) => signup.role === "student").id}/approve`, {}, 200);
-  await post(`/api/signup-requests/${pending.payload.find((signup) => signup.role === "teacher").id}/approve`, {}, 200);
-  const studentProfilesAfterApproval = await request("/api/students");
-  assert.equal(studentProfilesAfterApproval.payload.length, 1);
+
+  await signOut();
+  const activatedStudent = await signIn(studentEmail, "student", studentPassword);
+  assert.equal(activatedStudent.student_id, student.id);
+  await signOut();
+  const activatedTeacher = await signIn(teacherEmail, "teacher", teacherPassword);
+  assert.equal(activatedTeacher.teacher_id, teacher.id);
+  await signOut();
+  await signIn(adminEmail, "admin", adminPassword);
+  assert.equal((await request("/api/signup-requests")).payload.length, 0);
+
+  const immediateStudent = await post("/api/students", {
+    admission_no: "STU-QR-02", first_name: "Ira", last_name: "Immediate",
+    email: "ira@features.test",
+  });
+  const immediateSignup = await request("/api/auth/signup", "POST", {
+    role: "student", first_name: "Ira", last_name: "Immediate",
+    email: "ira@features.test", admission_no: "STU-QR-02",
+    password: "immediate-password-features",
+  }, false);
+  assert.equal(immediateSignup.response.status, 201);
+  assert.equal(immediateSignup.payload.user.student_id, immediateStudent.id);
+  assert.ok(immediateSignup.response.headers.get("set-cookie"));
+  sessionCookie = immediateSignup.response.headers.get("set-cookie").split(";")[0];
+  csrfToken = immediateSignup.payload.csrfToken;
+  assert.equal((await request("/api/portal/profile")).response.status, 200);
+  await signOut();
+  await signIn(adminEmail, "admin", adminPassword);
+
+  const unmatchedSignup = await request("/api/auth/signup", "POST", {
+    role: "student", first_name: "Future", last_name: "Learner",
+    email: "future@features.test", admission_no: "STU-NO-MATCH",
+    password: "future-password-features",
+  }, false);
+  assert.equal(unmatchedSignup.response.status, 202);
+  assert.equal((await request("/api/auth/login", "POST", {
+    email: "future@features.test", role: "student", password: "future-password-features",
+  }, false)).response.status, 403);
+  const unmatchedPending = await request("/api/signup-requests");
+  assert.equal(unmatchedPending.payload.length, 1);
+  assert.equal(unmatchedPending.payload[0].profile_matched, false);
+  await post(`/api/signup-requests/${unmatchedPending.payload[0].id}/reject`, {}, 200);
+
+  const studentProfilesAfterActivation = await request("/api/students");
+  assert.equal(studentProfilesAfterActivation.payload.length, 2);
 
   const start = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   const end = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();

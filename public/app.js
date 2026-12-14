@@ -188,8 +188,7 @@ function showLogin(message = "", success = false) {
       </form>
       ${adminLogin
         ? '<button class="auth-link" type="button" id="regular-login-open">Student or teacher? Sign in here</button>'
-        : `<button class="auth-link" type="button" id="signup-open">Student or teacher? Create an account</button>
-          <button class="auth-link" type="button" id="admin-login-open">Administrator? Sign in here</button>`}
+        : '<button class="auth-link" type="button" id="signup-open">Student or teacher? Create an account</button>'}
       <p class="auth-note">${adminLogin
         ? "Administrator access is limited to the configured administrator account."
         : "Access is limited to your assigned college account and role."}</p>
@@ -213,9 +212,6 @@ function showLogin(message = "", success = false) {
     });
   } else {
     document.querySelector("#signup-open").addEventListener("click", showSignup);
-    document.querySelector("#admin-login-open").addEventListener("click", () => {
-      window.location.assign("/admin");
-    });
   }
 
   loginForm.addEventListener("submit", async (event) => {
@@ -254,8 +250,8 @@ function showSignup(message = "") {
     <section class="auth-card">
       <div class="auth-brand"><span class="brand-mark">S</span><strong>SchoolDesk</strong></div>
       <span class="eyebrow">COLLEGE PORTAL</span>
-      <h1>Request an account</h1>
-      <p class="auth-description">Signups are reviewed and linked to an existing college profile before access is enabled.</p>
+      <h1>Create an account</h1>
+      <p class="auth-description">Enter your details exactly as they appear on your existing college profile.</p>
       <form id="signup-form">
         <div class="auth-field"><label class="auth-label" for="signup-role">Account type</label>
           <select class="auth-input" id="signup-role" name="role" required>
@@ -279,10 +275,10 @@ function showSignup(message = "") {
           <input class="auth-input" id="signup-password" name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required>
         </div>
         <p class="auth-error" id="signup-error" role="alert" hidden></p>
-        <button class="button button-primary auth-submit" id="signup-submit" type="submit">Submit signup request</button>
+        <button class="button button-primary auth-submit" id="signup-submit" type="submit">Create account</button>
       </form>
       <button class="auth-link" type="button" id="back-to-login">Back to sign in</button>
-      <p class="auth-note">Submitting does not add a student or faculty record. An administrator must match and approve your existing profile.</p>
+      <p class="auth-note">Matching signups activate immediately. If your details do not match an existing college profile, an administrator must review them.</p>
     </section>`;
 
   const signupForm = document.querySelector("#signup-form");
@@ -308,7 +304,17 @@ function showSignup(message = "") {
     const values = Object.fromEntries(new FormData(signupForm).entries());
     try {
       const result = await api("/api/auth/signup", { method: "POST", body: JSON.stringify(values) });
-      showLogin(result.message, true);
+      if (result.user && result.csrfToken) {
+        state.authEnabled = true;
+        state.csrfToken = result.csrfToken;
+        state.user = result.user;
+        renderNavigation(state.user);
+        logoutButton.hidden = false;
+        document.body.classList.remove("auth-mode");
+        await render();
+      } else {
+        showLogin(result.message, true);
+      }
     } catch (error) {
       errorMessage.textContent = error.message;
       errorMessage.hidden = false;
@@ -1291,7 +1297,7 @@ function renderAssistant() {
       return "Open Events in the portal sidebar to see the college calendar. Administrators publish and update events.";
     }
     if (text.includes("sign") || text.includes("account") || text.includes("login")) {
-      return "Choose “Student or teacher? Create an account” on the sign-in screen. Your signup remains pending until an administrator matches it to an existing college profile and approves it.";
+      return "Choose “Student or teacher? Create an account” on the sign-in screen and enter your details as they appear on your college profile. Matching signups activate immediately; unmatched signups need college office review.";
     }
     if (text.includes("attendance") || text.includes("course") || text.includes("tuition") || text.includes("fee")) {
       return "Use the matching page in your sidebar. Students can see their own courses, attendance, tuition, and profile. Teachers can manage attendance only for assigned sections.";
@@ -1345,7 +1351,7 @@ async function renderAccounts() {
   });
   pageContent.innerHTML = `${pageHeading("Login accounts", "Create and manage teacher and student access. Students can only view their own records.", null, null)}
     <section class="table-panel signup-requests-panel">
-      <div class="panel-heading"><div><h2>Pending signup requests</h2><p>Approving links a login to an existing profile; it does not add a new student or faculty record.</p></div>
+      <div class="panel-heading"><div><h2>Pending signup requests</h2><p>Matching signups activate immediately; review or approve unmatched requests here.</p></div>
         <span class="table-count">${signupRequests.length} pending</span></div>
       ${tableShell(["Applicant", "College email", "Requested role", "Submitted", "Review"], signupRows,
         emptyState("students", "No pending signups", "New student and teacher signup requests will appear here."))}

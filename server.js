@@ -326,6 +326,46 @@ function findSignupProfile(signup) {
   `).get(signup.email, signup.first_name, signup.last_name);
 }
 
+function activateSignup(signup, reviewedBy = null) {
+  const profile = findSignupProfile(signup);
+  if (!profile) return null;
+  const linkedUser = signup.role === "student"
+    ? db.prepare("SELECT id FROM users WHERE student_id = ?").get(profile.id)
+    : db.prepare("SELECT id FROM users WHERE teacher_id = ?").get(profile.id);
+  if (linkedUser) throw new HttpError(409, "This college profile already has a login account.");
+  if (db.prepare("SELECT id FROM users WHERE lower(email) = ?").get(signup.email)) {
+    throw new HttpError(409, "An account with this email already exists.");
+  }
+
+  db.exec("BEGIN");
+  try {
+    const result = signup.role === "student"
+      ? db.prepare(`
+        INSERT INTO users (email, password_salt, password_hash, role, student_id)
+        VALUES (?, ?, ?, 'student', ?)
+      `).run(signup.email, signup.password_salt, signup.password_hash, profile.id)
+      : db.prepare(`
+        INSERT INTO users (email, password_salt, password_hash, role, teacher_id)
+        VALUES (?, ?, ?, 'teacher', ?)
+      `).run(signup.email, signup.password_salt, signup.password_hash, profile.id);
+    if (signup.id) {
+      const update = db.prepare(`
+        UPDATE signup_requests SET status = 'Approved', reviewed_at = datetime('now'),
+          reviewed_by = ?, linked_user_id = ? WHERE id = ? AND status = 'Pending'
+      `).run(reviewedBy, Number(result.lastInsertRowid), signup.id);
+      if (update.changes !== 1) throw new HttpError(409, "This signup request is no longer pending.");
+    }
+    const user = db.prepare(`
+      SELECT id, email, role, teacher_id, student_id, is_active FROM users WHERE id = ?
+    `).get(Number(result.lastInsertRowid));
+    db.exec("COMMIT");
+    return user;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
 function handleApi(req, res, url) {
   const { pathname, searchParams } = url;
 
@@ -353,20 +393,38 @@ function handleApi(req, res, url) {
     return readBody(req).then((body) => {
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       const role = ["admin", "teacher", "student"].includes(body.role) ? body.role : "";
-      const user = email && role
+      let user = email && role
         ? db.prepare(`
           SELECT id, email, password_salt, password_hash, role, teacher_id, student_id, is_active
           FROM users WHERE email = ? AND role = ?
         `).get(email, role)
         : null;
+      const pendingSignup = !user && email && ["teacher", "student"].includes(role)
+        ? db.prepare(`
+          SELECT id, email, password_salt, password_hash, role, first_name, last_name, admission_no
+          FROM signup_requests WHERE email = ? AND role = ? AND status = 'Pending'
+          ORDER BY requested_at DESC, id DESC LIMIT 1
+        `).get(email, role)
+        : null;
+      const credentials = user || pendingSignup;
       const password = typeof body.password === "string" ? body.password : "";
-      const salt = user ? user.password_salt : randomBytes(16).toString("hex");
-      const expectedHash = user ? Buffer.from(user.password_hash, "hex") : Buffer.alloc(64);
+      const salt = credentials ? credentials.password_salt : randomBytes(16).toString("hex");
+      const expectedHash = credentials ? Buffer.from(credentials.password_hash, "hex") : Buffer.alloc(64);
       const candidate = password.length <= 1024 ? scryptSync(password, salt, 64) : Buffer.alloc(64);
-      if (!timingSafeEqual(candidate, expectedHash) || !user || !user.is_active) {
+      if (!timingSafeEqual(candidate, expectedHash) || !credentials || (user && !user.is_active)) {
         recordLoginFailure(ip);
         sendJson(res, 401, { error: "Invalid email, role, or password." });
         return;
+      }
+      if (pendingSignup) {
+        user = activateSignup(pendingSignup);
+        if (!user) {
+          recordLoginFailure(ip);
+          sendJson(res, 403, {
+            error: "Your signup does not yet match an existing college profile. Contact the college office to verify your details.",
+          });
+          return;
+        }
       }
       loginAttempts.delete(ip);
       const session = createSession(res, user);
@@ -401,17 +459,39 @@ function handleApi(req, res, url) {
         throw new HttpError(409, "An account with this email already exists.");
       }
       if (db.prepare("SELECT id FROM signup_requests WHERE lower(email) = ? AND status = 'Pending'").get(email)) {
-        throw new HttpError(409, "A signup request for this email is already waiting for approval.");
+        throw new HttpError(409, "A signup request for this email is already pending. Try signing in; matching profiles can activate automatically.");
       }
       const credentials = hashPassword(password);
-      db.prepare(`
+      const inserted = db.prepare(`
         INSERT INTO signup_requests
           (email, password_salt, password_hash, role, first_name, last_name, admission_no)
         VALUES (?, ?, ?, ?, ?, ?, ?)
       `).run(email, credentials.salt, credentials.hash, role, firstName, lastName, admissionNo);
+      const signup = {
+        id: Number(inserted.lastInsertRowid),
+        email,
+        password_salt: credentials.salt,
+        password_hash: credentials.hash,
+        role,
+        first_name: firstName,
+        last_name: lastName,
+        admission_no: admissionNo,
+      };
+      let user;
+      try {
+        user = activateSignup(signup);
+      } catch (error) {
+        db.prepare("DELETE FROM signup_requests WHERE id = ? AND status = 'Pending'").run(signup.id);
+        throw error;
+      }
+      if (user) {
+        const session = createSession(res, user);
+        sendJson(res, 201, { ok: true, message: "Account created. You are now signed in.", ...session });
+        return;
+      }
       sendJson(res, 202, {
         ok: true,
-        message: "Signup submitted. An administrator must verify and approve it before you can sign in.",
+        message: "Signup received. We couldn't match your details to an existing college profile, so an administrator must review it before you can sign in.",
       });
     });
   }
@@ -1343,34 +1423,11 @@ function handleApi(req, res, url) {
       return;
     }
 
-    const profile = findSignupProfile(signup);
-    if (!profile) {
+    if (!findSignupProfile(signup)) {
       throw new HttpError(409, "No existing student or faculty profile matches this signup. Verify the profile email, name, and student ID first.");
     }
-    if (db.prepare("SELECT id FROM users WHERE lower(email) = ?").get(signup.email)) {
-      throw new HttpError(409, "An account with this email already exists.");
-    }
-    db.exec("BEGIN");
-    try {
-      const result = signup.role === "student"
-        ? db.prepare(`
-          INSERT INTO users (email, password_salt, password_hash, role, student_id)
-          VALUES (?, ?, ?, 'student', ?)
-        `).run(signup.email, signup.password_salt, signup.password_hash, profile.id)
-        : db.prepare(`
-          INSERT INTO users (email, password_salt, password_hash, role, teacher_id)
-          VALUES (?, ?, ?, 'teacher', ?)
-        `).run(signup.email, signup.password_salt, signup.password_hash, profile.id);
-      db.prepare(`
-        UPDATE signup_requests SET status = 'Approved', reviewed_at = datetime('now'),
-          reviewed_by = ?, linked_user_id = ? WHERE id = ? AND status = 'Pending'
-      `).run(req.authSession.id || null, Number(result.lastInsertRowid), requestId);
-      db.exec("COMMIT");
-      sendJson(res, 200, { ok: true });
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
+    activateSignup(signup, req.authSession.id || null);
+    sendJson(res, 200, { ok: true });
     return;
   }
 
