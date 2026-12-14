@@ -35,7 +35,7 @@ Public signup is available in production. Requests stay pending until an adminis
 
 ## Free demo: Render backend and Vercel frontend
 
-The Node.js API runs as a Render Web Service. Vercel serves the static files from `public/`; `public/vercel.json` forwards frontend `/api/*` requests to `https://schooldesk.onrender.com`. This keeps browser requests same-origin for session cookies and CSRF protection. If Render assigns a different service URL, update the rewrite destination before deploying the frontend.
+The Node.js API runs as a Render Web Service. Vercel serves the static files from `public/`; `public/vercel.json` forwards frontend `/api/*` requests to `https://schooldesk-e2cm.onrender.com`. This keeps browser requests same-origin for session cookies and CSRF protection. If Render assigns a different service URL, update the rewrite destination before deploying the frontend.
 
 **Demo data only:** Render's free web service has an ephemeral filesystem. It can spin down after 15 minutes without traffic, and local SQLite data is lost whenever it spins down, restarts, or redeploys. Do not enter real student records in this free deployment.
 

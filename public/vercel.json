@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://schooldesk.onrender.com/api/:path*"
+      "destination": "https://schooldesk-e2cm.onrender.com/api/:path*"
     }
   ]
 }
