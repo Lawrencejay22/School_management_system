@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>SchoolDesk | College management</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body class="auth-mode">
+    <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+      <symbol id="icon-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="5" rx="1.5"></rect><rect x="13" y="10" width="8" height="11" rx="1.5"></rect><rect x="3" y="13" width="8" height="8" rx="1.5"></rect></symbol>
+      <symbol id="icon-students" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3A4.5 4.5 0 0 1 15 18.5V20"></path><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M17 14h.5a3.5 3.5 0 0 1 3.5 3.5V20"></path></symbol>
+      <symbol id="icon-teachers" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5L2 8Z"></path><path d="M6 10v5c3.5 3 8.5 3 12 0v-5M22 8v6"></path><path d="M4 19h16"></path></symbol>
+      <symbol id="icon-classes" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M4 10h16M10 4v16M15 4v16"></path></symbol>
+      <symbol id="icon-attendance" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M8 3v4M16 3v4M4 10h16M8 15l2.5 2.5L16 12"></path></symbol>
+      <symbol id="icon-fees" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v5c0 1.7 3.6 3 8 3 .7 0 1.4 0 2-.1M4 11v5c0 1.7 3.6 3 8 3"></path><path d="M20 12v8M17 15h6M17 18h6"></path></symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></symbol>
+      <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M10.3 4.4 2.8 18a2 2 0 0 0 1.8 3h14.8a2 2 0 0 0 1.8-3L13.7 4.4a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></symbol>
+      <symbol id="icon-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"></path></symbol>
+      <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"></path></symbol>
+    </svg>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="#" data-page="dashboard" aria-label="SchoolDesk home">
+          <span class="brand-mark">S</span>
+          <span><strong>SchoolDesk</strong><small>College management</small></span>
+        </a>
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="main-nav" aria-label="Main navigation">
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="sidebar-note">
+            <span class="note-icon"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#icon-sparkles"></use></svg></span>
+              <strong>College, organized.</strong>
+              <p>Manage programs, courses, enrollment, attendance, and tuition in one place.</p>
+          </div>
+          <div class="profile">
+            <div class="avatar">AD</div>
+            <div><strong id="profile-name">Administrator</strong><small id="profile-role">College office</small></div>
+            <span class="profile-dot"></span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <button class="mobile-menu" id="mobile-menu" aria-label="Open navigation"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#icon-menu"></use></svg></button>
+          <div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumb-current">Dashboard</strong></div>
+          <div class="topbar-right">
+            <span class="today-label" id="today-label"></span>
+            <div class="top-avatar">AD</div>
+            <button class="button button-secondary button-small logout-button" id="logout-button" type="button" hidden>Sign out</button>
+          </div>
+        </header>
+        <section class="page-content" id="page-content" aria-live="polite">
+          <div class="loading">Loading your school workspace…</div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="form-dialog" id="form-dialog">
+      <form id="record-form">
+        <div class="dialog-heading">
+          <div><span class="eyebrow">SCHOOLDESK</span><h2 id="dialog-title">Add record</h2></div>
+          <button class="icon-button" type="button" id="dialog-close" aria-label="Close dialog">×</button>
+        </div>
+        <div class="form-fields" id="form-fields"></div>
+        <div class="dialog-actions">
+          <button class="button button-secondary" type="button" id="dialog-cancel">Cancel</button>
+          <button class="button button-primary" type="submit" id="dialog-submit">Save record</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="form-dialog qr-dialog" id="qr-dialog">
+      <div class="dialog-heading">
+        <div><span class="eyebrow">EQUIPMENT DESK</span><h2 id="qr-dialog-title">Equipment QR</h2></div>
+        <button class="icon-button" type="button" id="qr-dialog-close" aria-label="Close QR dialog">×</button>
+      </div>
+      <section class="qr-display" id="qr-display" hidden>
+        <img id="equipment-qr-image" alt="Equipment QR code">
+        <strong id="equipment-qr-tag"></strong>
+        <a class="button button-secondary button-small" id="equipment-qr-download" download>Download QR</a>
+      </section>
+      <section class="qr-scanner" id="qr-scanner" hidden>
+        <video id="qr-video" playsinline muted></video>
+        <button class="button button-secondary" type="button" id="qr-start-scanner">Start camera scanner</button>
+        <p id="qr-scan-status" role="status">Scan an equipment label or enter its tag.</p>
+        <form id="qr-lookup-form" class="qr-lookup">
+          <label for="qr-tag-input">Equipment tag</label>
+          <div><input id="qr-tag-input" autocomplete="off" required><button class="button button-primary" type="submit">Look up</button></div>
+        </form>
+        <div id="qr-item-details"></div>
+      </section>
+    </dialog>
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>
